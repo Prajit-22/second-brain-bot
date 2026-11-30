@@ -337,6 +337,37 @@ class TestBrowse:
         assert reply.index("second note") < reply.index("first note")
 
     @pytest.mark.asyncio
+    async def test_recent_accepts_a_count(self):
+        brain, _, sender = make_brain()
+        for n in ("alpha note", "bravo note", "charlie note"):
+            await brain.handle_update(text_update(n))
+        await brain.handle_update(text_update("/recent 2"))
+        reply = sender.sent[-1][1]
+        assert "Last 2 saved items" in reply
+        assert "charlie" in reply and "bravo" in reply and "alpha" not in reply
+
+    @pytest.mark.asyncio
+    async def test_recent_caps_the_count_at_30(self):
+        brain, store, sender = make_brain()
+        seen = []
+        orig = store.recent_items
+        async def spy(limit=10):
+            seen.append(limit)
+            return await orig(limit)
+        store.recent_items = spy
+        await brain.handle_update(text_update("a note"))
+        await brain.handle_update(text_update("/recent 999"))
+        assert seen == [30]
+
+    @pytest.mark.asyncio
+    async def test_recent_rejects_bad_count(self):
+        brain, _, sender = make_brain()
+        await brain.handle_update(text_update("a note"))
+        for bad in ("0", "-3", "abc"):
+            await brain.handle_update(text_update("/recent " + bad))
+            assert sender.sent[-1][1].startswith("Usage: /recent")
+
+    @pytest.mark.asyncio
     async def test_stats_counts(self):
         brain, store, sender = make_brain()
         await brain.handle_update(text_update("one"))
