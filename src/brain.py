@@ -44,7 +44,7 @@ HELP_TEXT = (
     "/web <query> - quick web lookup (via Wikipedia) for things you never saved\n"
     "/search <words> - list saved items matching keywords; the ids work with\n"
     "  /summarize and /forget\n"
-    "/recent - your last 10 saved items\n"
+    "/recent [n] - your last n saved items (default 10, max 30)\n"
     "/digest - AI digest of your recent saves\n"
     "/forget <id> - delete a saved item for good\n"
     "/stats - how much you have saved, by kind, and since when\n"
@@ -172,7 +172,7 @@ class Brain:
         if name in ("forget", "delete"):
             return await self._forget(chat_id, args)
         if name == "recent":
-            return await self._recent(chat_id)
+            return await self._recent(chat_id, args)
         if name == "digest":
             return await self._digest(chat_id)
         if name == "stats":
@@ -550,7 +550,14 @@ class Brain:
         )
         return "export"
 
-    async def _recent(self, chat_id: int, limit: int = 10) -> str:
+    async def _recent(self, chat_id: int, args: str = "") -> str:
+        limit = 10
+        arg = args.strip()
+        if arg:
+            if not arg.isdigit() or int(arg) < 1:
+                await self._send(chat_id, "Usage: /recent [n] - e.g. /recent 5 (n from 1 to 30)")
+                return "recent-usage"
+            limit = min(int(arg), 30)
         items = await self._store.recent_items(limit)
         if not items:
             await self._send(chat_id, "Nothing saved yet. Forward me a note or a link!")
